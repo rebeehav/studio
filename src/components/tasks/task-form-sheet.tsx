@@ -75,8 +75,7 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
         setTime(format(dueDate, 'HH:mm'));
       } else {
         const defaultDueDate = new Date();
-        defaultDueDate.setMinutes(defaultDueDate.getMinutes() + 30);
-        defaultDueDate.setSeconds(0);
+        defaultDueDate.setHours(defaultDueDate.getHours() + 1, 0, 0, 0); // Set to next hour, 0 minutes
         
         form.reset({
           title: '',
