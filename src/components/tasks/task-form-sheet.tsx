@@ -161,7 +161,7 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
                 </FormItem>
               )}
             />
-            <div className="grid grid-cols-2 gap-4 items-end">
+            <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
                 name="dueDateTime"
@@ -201,8 +201,8 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
                   </FormItem>
                 )}
               />
-              <FormItem>
-                <FormLabel>Time</FormLabel>
+              <FormItem className="flex flex-col">
+                 <FormLabel>Time</FormLabel>
                 <FormControl>
                   <Input 
                     type="time" 
@@ -245,7 +245,7 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select category" />
-                        </Trigger>
+                        </SelectTrigger>
                       </FormControl>
                       <SelectContent>
                         <SelectItem value="Work">Work</SelectItem>
