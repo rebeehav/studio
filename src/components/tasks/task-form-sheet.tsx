@@ -65,26 +65,29 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
   const { formState: { isSubmitting } } = form;
 
   useEffect(() => {
-    if (task) {
-      const dueDate = task.dueDateTime.toDate();
-      form.reset({
-        ...task,
-        dueDateTime: dueDate,
-      });
-      setTime(format(dueDate, 'HH:mm'));
-    } else {
-      form.reset({
-        title: '',
-        description: '',
-        dueDateTime: undefined,
-        priority: 'Medium',
-        category: 'Personal',
-        status: 'Pending',
-      });
-      const now = new Date();
-      now.setMinutes(now.getMinutes() + 30); // Default to 30 mins in the future
-      now.setSeconds(0);
-      setTime(format(now, 'HH:mm'));
+    if (isOpen) {
+      if (task) {
+        const dueDate = task.dueDateTime.toDate();
+        form.reset({
+          ...task,
+          dueDateTime: dueDate,
+        });
+        setTime(format(dueDate, 'HH:mm'));
+      } else {
+        const defaultDueDate = new Date();
+        defaultDueDate.setMinutes(defaultDueDate.getMinutes() + 30);
+        defaultDueDate.setSeconds(0);
+        
+        form.reset({
+          title: '',
+          description: '',
+          dueDateTime: defaultDueDate,
+          priority: 'Medium',
+          category: 'Personal',
+          status: 'Pending',
+        });
+        setTime(format(defaultDueDate, 'HH:mm'));
+      }
     }
   }, [task, isOpen, form]);
 
@@ -101,7 +104,7 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
     try {
       const [hours, minutes] = time.split(':').map(Number);
       const combinedDateTime = new Date(data.dueDateTime);
-      combinedDateTime.setHours(hours, minutes);
+      combinedDateTime.setHours(hours, minutes, 0, 0);
 
       const finalData = { ...data, dueDateTime: combinedDateTime };
 
