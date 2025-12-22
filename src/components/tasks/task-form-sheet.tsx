@@ -201,7 +201,7 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
                   </FormItem>
                 )}
               />
-              <FormItem className="flex flex-col">
+              <FormItem className="flex flex-col mt-2">
                  <FormLabel>Time</FormLabel>
                 <FormControl>
                   <Input 
