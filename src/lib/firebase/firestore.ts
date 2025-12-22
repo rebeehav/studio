@@ -27,12 +27,15 @@ export const onTasksSnapshot = (
   
   const getTasksForView = () => {
     const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
 
     switch (view) {
       case 'today':
-        return mockTasks.filter(task => task.dueDateTime.toDate() >= startOfToday && task.dueDateTime.toDate() < endOfToday && task.status === 'Pending');
+        return mockTasks.filter(task => {
+          const taskDueDate = task.dueDateTime.toDate();
+          return taskDueDate >= startOfToday && taskDueDate <= endOfToday && task.status === 'Pending'
+        });
       case 'overdue':
         return mockTasks.filter(task => task.dueDateTime.toDate() < startOfToday && task.status === 'Pending');
       case 'completed':
