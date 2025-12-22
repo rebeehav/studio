@@ -66,7 +66,7 @@ export function ReportGenerator() {
             <SelectItem value="daily">Daily</SelectItem>
             <SelectItem value="weekly">Weekly</SelectItem>
             <SelectItem value="monthly">Monthly</SelectItem>
-          </SelectSelectContent>
+          </SelectContent>
         </Select>
         <Button onClick={handleGenerateReport} disabled={loading} className="w-full sm:w-auto bg-primary hover:bg-primary/90">
           {loading ? (
