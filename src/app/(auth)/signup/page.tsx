@@ -15,6 +15,7 @@ import { AuthFormContainer } from '@/components/auth/auth-form-container';
 import { Loader2 } from 'lucide-react';
 
 const signupSchema = z.object({
+  name: z.string().min(1, 'Name is required'),
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
@@ -32,7 +33,7 @@ export default function SignupPage() {
   const onSubmit = async (data: SignupFormInputs) => {
     setLoading(true);
     try {
-      await signUp(data.email, data.password);
+      await signUp(data.email, data.password, data.name);
       toast({
         title: 'Account Created',
         description: "You're all set! Redirecting to your dashboard.",
@@ -52,9 +53,14 @@ export default function SignupPage() {
   return (
     <AuthFormContainer
       title="Create an Account"
-      description="Enter your email and password to get started."
+      description="Enter your details to get started."
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <div className="space-y-2">
+          <Label htmlFor="name">Name</Label>
+          <Input id="name" type="text" placeholder="John Doe" {...register('name')} />
+          {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
+        </div>
         <div className="space-y-2">
           <Label htmlFor="email">Email</Label>
           <Input id="email" type="email" placeholder="m@example.com" {...register('email')} />

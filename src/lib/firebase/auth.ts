@@ -6,6 +6,7 @@ import {
   sendPasswordResetEmail,
   onAuthStateChanged as firebaseOnAuthStateChanged,
   type User as FirebaseUser,
+  updateProfile,
 } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp, getFirestore } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
@@ -21,16 +22,23 @@ function mapFirebaseUserToAppUser(firebaseUser: FirebaseUser): User {
   return { uid, email, displayName };
 }
 
-export const signUp = async (email: string, password?: string): Promise<void> => {
+export const signUp = async (email: string, password?: string, name?: string): Promise<void> => {
   if (!password) {
     throw new Error("Password is required for sign up.");
+  }
+  if (!name) {
+    throw new Error("Name is required for sign up.");
   }
   const userCredential = await createUserWithEmailAndPassword(auth, email, password);
   const firebaseUser = userCredential.user;
 
+  // Update Firebase Auth profile
+  await updateProfile(firebaseUser, { displayName: name });
+
   const userProfile: UserProfile = {
     id: firebaseUser.uid,
     email: firebaseUser.email!,
+    displayName: name,
     createdAt: serverTimestamp(),
   };
   
