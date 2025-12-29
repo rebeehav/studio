@@ -14,10 +14,15 @@ import {
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Wand2 } from 'lucide-react';
+import { Task } from '@/types/task';
 
 type TimeRange = 'daily' | 'weekly' | 'monthly';
 
-export function ReportGenerator() {
+interface ReportGeneratorProps {
+  tasks: Task[];
+}
+
+export function ReportGenerator({ tasks }: ReportGeneratorProps) {
   const { user } = useAuth();
   const { toast } = useToast();
   const [timeRange, setTimeRange] = useState<TimeRange>('weekly');
@@ -38,9 +43,18 @@ export function ReportGenerator() {
     setReport(null);
 
     try {
+      // Convert Timestamps to ISO strings for serialization
+      const serializableTasks = tasks.map(task => ({
+        ...task,
+        dueDateTime: task.dueDateTime.toDate().toISOString(),
+        createdAt: task.createdAt.toDate().toISOString(),
+        updatedAt: task.updatedAt.toDate().toISOString(),
+      }));
+
       const result = await generateProductivityReport({
         timeRange,
         userId: user.uid,
+        tasks: serializableTasks,
       });
       setReport(result.report);
     } catch (error) {
@@ -68,7 +82,7 @@ export function ReportGenerator() {
             <SelectItem value="monthly">Monthly</SelectItem>
           </SelectContent>
         </Select>
-        <Button onClick={handleGenerateReport} disabled={loading} className="w-full sm:w-auto bg-primary hover:bg-primary/90">
+        <Button onClick={handleGenerateReport} disabled={loading || tasks.length === 0} className="w-full sm:w-auto bg-primary hover:bg-primary/90">
           {loading ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
@@ -77,6 +91,15 @@ export function ReportGenerator() {
           Generate Report
         </Button>
       </div>
+      
+      {tasks.length === 0 && !loading && (
+        <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted bg-background p-12 text-center">
+          <p className="mt-2 text-sm text-muted-foreground">
+            You don't have any tasks to analyze. Create some tasks first.
+          </p>
+        </div>
+      )}
+
 
       {loading && (
         <div className="flex items-center justify-center rounded-lg border border-dashed p-12">
