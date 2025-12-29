@@ -51,7 +51,7 @@ export const onTasksSnapshot = (
     case 'overdue':
       q = query(
         tasksCollectionRef,
-        where('dueDateTime', '<', Timestamp.fromDate(startOfToday)),
+        where('dueDateTime', '<', Timestamp.fromDate(now)),
         where('status', '==', 'Pending')
       );
       break;
@@ -60,17 +60,25 @@ export const onTasksSnapshot = (
       break;
     case 'all':
     default:
-      q = query(tasksCollectionRef, where('status', '==', 'Pending'), orderBy('createdAt', 'desc'));
+      // This query does not require a composite index.
+      // We will filter by status on the client.
+      q = query(tasksCollectionRef, orderBy('createdAt', 'desc'));
       break;
   }
 
   const unsubscribe = onSnapshot(
     q,
     (snapshot) => {
-      const tasks = snapshot.docs.map(doc => ({
+      let tasks = snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data(),
       })) as Task[];
+      
+      // For the 'all' view, we manually filter out completed tasks.
+      if (view === 'all') {
+        tasks = tasks.filter(task => task.status === 'Pending');
+      }
+
       callback(tasks);
     },
     (error) => {
