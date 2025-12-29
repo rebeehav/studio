@@ -36,20 +36,9 @@ export const onTasksSnapshot = (
   const tasksCollectionRef = collection(firestore, 'users', userId, 'tasks');
   let q;
 
-  // This simplified query structure avoids composite indexes.
-  // Filtering for 'today' and 'overdue' will be handled client-side.
-  if (view === 'completed') {
-      q = query(tasksCollectionRef, 
-        where('status', '==', 'Completed'),
-        orderBy('dueDateTime', 'desc')
-      );
-  } else {
-      // For 'all', 'today', and 'overdue', we fetch all pending tasks and sort by due date.
-      q = query(tasksCollectionRef, 
-        where('status', '==', 'Pending'),
-        orderBy('dueDateTime', 'asc')
-      );
-  }
+  // We will fetch all tasks and let the client-side do the filtering.
+  // This avoids complex queries and indexing issues.
+  q = query(tasksCollectionRef, orderBy('dueDateTime', 'asc'));
 
   const unsubscribe = onSnapshot(
     q,
