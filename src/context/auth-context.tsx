@@ -1,9 +1,9 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { onAuthStateChanged } from '@/lib/firebase/auth'; 
+import { onAuthStateChanged as onFirebaseAuthStateChanged } from 'firebase/auth';
 import type { User } from '@/types';
-import { Loader2 } from 'lucide-react';
+import { initializeFirebase } from '@/firebase';
 
 type AuthContextType = {
   user: User | null;
@@ -18,24 +18,28 @@ const AuthContext = createContext<AuthContextType>({
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const { auth } = initializeFirebase();
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged((user) => {
-      setUser(user);
+    const unsubscribe = onFirebaseAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        setUser({
+          uid: firebaseUser.uid,
+          email: firebaseUser.email,
+          displayName: firebaseUser.displayName,
+        });
+      } else {
+        setUser(null);
+      }
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, []);
-  
-  // Do not show a loader during initial auth check to avoid screen flash
-  if (loading) {
-    return null;
-  }
+  }, [auth]);
 
   return (
-    <AuthContext.Provider value={{ user, loading: false }}>
-      {children}
+    <AuthContext.Provider value={{ user, loading }}>
+      {!loading && children}
     </AuthContext.Provider>
   );
 };

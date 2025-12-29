@@ -1,3 +1,4 @@
+'use client';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -6,30 +7,34 @@ import {
   onAuthStateChanged as firebaseOnAuthStateChanged,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase/config';
+import { doc, setDoc, serverTimestamp, getFirestore } from 'firebase/firestore';
+import { initializeFirebase } from '@/firebase';
 import type { User, UserProfile } from '@/types';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { getAuth } from 'firebase/auth';
+
+
+const { auth, firestore } = initializeFirebase();
 
 function mapFirebaseUserToAppUser(firebaseUser: FirebaseUser): User {
   const { uid, email, displayName } = firebaseUser;
   return { uid, email, displayName };
 }
 
-export const signUp = async (email: string, password?: string): Promise<User> => {
+export const signUp = async (email: string, password?: string): Promise<void> => {
   if (!password) {
     throw new Error("Password is required for sign up.");
   }
   const userCredential = await createUserWithEmailAndPassword(auth, email, password);
   const firebaseUser = userCredential.user;
 
-  // Create a user profile in Firestore
   const userProfile: UserProfile = {
     email: firebaseUser.email!,
     createdAt: serverTimestamp(),
   };
-  await setDoc(doc(db, 'users', firebaseUser.uid), userProfile);
-
-  return mapFirebaseUserToAppUser(firebaseUser);
+  
+  const userDocRef = doc(firestore, 'users', firebaseUser.uid);
+  setDocumentNonBlocking(userDocRef, userProfile, { merge: true });
 };
 
 export const signIn = async (email: string, password?: string): Promise<User> => {
@@ -49,6 +54,7 @@ export const sendPasswordReset = async (email: string): Promise<void> => {
 };
 
 export const onAuthStateChanged = (callback: (user: User | null) => void): (() => void) => {
+  const auth = getAuth();
   return firebaseOnAuthStateChanged(auth, (user) => {
     callback(user ? mapFirebaseUserToAppUser(user) : null);
   });

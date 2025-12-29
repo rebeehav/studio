@@ -7,8 +7,6 @@ import { onTasksSnapshot, updateTask, deleteTask, deleteCompletedTasks } from '@
 import { Task } from '@/types/task';
 import { TaskList } from '@/components/tasks/task-list';
 import { TaskFormSheet } from '@/components/tasks/task-form-sheet';
-import { TaskListToolbar } from '@/components/tasks/task-list-toolbar';
-import { TaskFormData } from '@/lib/schemas';
 import { Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -23,6 +21,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Timestamp } from 'firebase/firestore';
 
 type View = 'all' | 'today' | 'overdue' | 'completed';
 
@@ -36,14 +35,31 @@ export default function TaskViewPage() {
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
   useEffect(() => {
-    if (!user) return;
-    setLoading(true);
-    const unsubscribe = onTasksSnapshot(user.uid, view, (newTasks) => {
-      setTasks(newTasks);
+    if (!user) {
       setLoading(false);
-    });
+      return;
+    };
+    setLoading(true);
+    const unsubscribe = onTasksSnapshot(user.uid, view, 
+      (newTasks) => {
+        const tasksWithDates = newTasks.map(t => ({
+          ...t,
+          dueDateTime: t.dueDateTime instanceof Timestamp ? t.dueDateTime : new Timestamp(t.dueDateTime.seconds, t.dueDateTime.nanoseconds)
+        }))
+        setTasks(tasksWithDates);
+        setLoading(false);
+      }, 
+      (error) => {
+        toast({
+          variant: 'destructive',
+          title: 'Error fetching tasks',
+          description: error.message
+        });
+        setLoading(false);
+      }
+    );
     return () => unsubscribe();
-  }, [user, view]);
+  }, [user, view, toast]);
 
   useEffect(() => {
     const handleOpenSheet = (event: Event) => {
@@ -158,8 +174,6 @@ export default function TaskViewPage() {
           </AlertDialog>
         )}
       </div>
-
-      {/* <TaskListToolbar /> */}
 
       {loading ? (
         <div className="flex h-64 items-center justify-center">
