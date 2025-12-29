@@ -24,7 +24,6 @@ const { firestore } = initializeFirebase();
 
 export const onTasksSnapshot = (
   userId: string,
-  view: 'all' | 'today' | 'overdue' | 'completed',
   callback: (tasks: Task[]) => void,
   onError: (error: Error) => void
 ): (() => void) => {
@@ -34,11 +33,10 @@ export const onTasksSnapshot = (
   }
 
   const tasksCollectionRef = collection(firestore, 'users', userId, 'tasks');
-  let q;
-
-  // We will fetch all tasks and let the client-side do the filtering.
-  // This avoids complex queries and indexing issues.
-  q = query(tasksCollectionRef, orderBy('dueDateTime', 'asc'));
+  // Simplest query: get all tasks for the user, sort by when they were created.
+  // All filtering for views (today, overdue, completed) will be handled on the client.
+  // This avoids all composite index requirements.
+  const q = query(tasksCollectionRef, orderBy('createdAt', 'desc'));
 
   const unsubscribe = onSnapshot(
     q,
