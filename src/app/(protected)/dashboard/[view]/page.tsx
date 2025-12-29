@@ -71,7 +71,7 @@ export default function TaskViewPage() {
         return allTasks.filter(task => {
           if (!task.dueDateTime) return false;
           const dueDate = task.dueDateTime.toDate();
-          return dueDate >= startOfToday && dueDate <= endOfToday;
+          return dueDate >= startOfToday && dueDate <= endOfToday && task.status === 'Pending';
         });
       case 'overdue':
         return allTasks.filter(task => {
@@ -79,7 +79,9 @@ export default function TaskViewPage() {
           return task.dueDateTime.toDate() < now && task.status === 'Pending';
         });
       case 'all':
+        return allTasks.filter(task => task.status === 'Pending');
       case 'completed':
+         return allTasks.filter(task => task.status === 'Completed');
       default:
         return allTasks;
     }
