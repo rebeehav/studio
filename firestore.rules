@@ -1,0 +1,136 @@
+/**
+ * Core Philosophy: This ruleset enforces a strict user-ownership model where all data is private to the user who created it.
+ * Data Structure: The data is organized hierarchically, with all user-specific data, such as tasks and analysis reports, nested under a top-level `/users/{userId}` document. This structure naturally isolates each user's data.
+ * Key Security Decisions:
+ *  - User Isolation: Users can only access documents within their own data tree (e.g., `/users/THEIR_OWN_ID/...`). There is no concept of shared or public data.
+ *  - No User Enumeration: Listing the top-level `/users` collection is explicitly disallowed to prevent malicious actors from discovering all user IDs in the system.
+ *  - Self-Creation: A user is permitted to create their own profile document in the `/users` collection, but only if the document ID matches their authenticated UID.
+ * Denormalization for Authorization: The hierarchical structure `/users/{userId}/...` is the primary mechanism for authorization. By placing a user's content in subcollections under their own user document, we can write simple, fast, and secure rules that check if the authenticated user's ID matches the `{userId}` wildcard in the path. This avoids costly and slow `get()` calls to other documents for ownership verification.
+ * Structural Segregation: This pattern is not required as the application does not have a mix of public and private data. All data is inherently private and segregated by the `/users/{userId}` path.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ----------------------------------------------------------------------
+    // Helper Functions
+    // ----------------------------------------------------------------------
+
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the currently authenticated user's UID matches the provided userId.
+     * This is the primary function for enforcing data ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * For update/delete operations, verifies ownership AND that the document exists.
+     * This prevents modification requests on non-existent documents from succeeding.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * Validates that the user `id` field within the document data matches the
+     * document ID (`userId`) upon creation.
+     */
+    function hasValidCreateData_User(userId) {
+      return request.resource.data.id == userId;
+    }
+
+    /**
+     * Ensures the user `id` field is not changed during an update.
+     */
+    function isImmutable_User() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    /**
+     * Validates that the `userId` field within a task document matches the owner's
+     * ID from the path. This enforces relational integrity on create.
+     */
+    function hasValidCreateData_Task(userId) {
+      return request.resource.data.userId == userId;
+    }
+
+    /**
+     * Ensures the task's `userId` field is not changed during an update.
+     */
+    function isImmutable_Task() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    /**
+     * Validates that the `userId` field within an analysis report matches the
+     * owner's ID from the path. This enforces relational integrity on create.
+     */
+    function hasValidCreateData_AnalysisReport(userId) {
+      return request.resource.data.userId == userId;
+    }
+
+    /**
+     * Ensures the report's `userId` field is not changed during an update.
+     */
+    function isImmutable_AnalysisReport() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    // ----------------------------------------------------------------------
+    // Collection Rules
+    // ----------------------------------------------------------------------
+
+    /**
+     * @description Manages user profile documents.
+     * @path /users/{userId}
+     * @allow (create) A new user can create their own profile if the document ID matches their auth UID.
+     * @deny (list) A user cannot list all documents in the `/users` collection to prevent user enumeration.
+     * @principle Restricts access to a user's own data tree and allows for self-service profile creation.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && hasValidCreateData_User(userId);
+      allow update: if isExistingOwner(userId) && isImmutable_User();
+      allow delete: if isExistingOwner(userId);
+
+      /**
+       * @description Manages a user's private tasks.
+       * @path /users/{userId}/tasks/{taskId}
+       * @allow (create, get, list, update, delete) An authenticated user can perform all operations on tasks within their own data tree.
+       * @deny (get) A user `user-abc` cannot get a task from `/users/user-xyz/tasks/task-123`.
+       * @principle Enforces strict data ownership by ensuring all access is restricted to the user specified in the path.
+       */
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && hasValidCreateData_Task(userId);
+        allow update: if isExistingOwner(userId) && isImmutable_Task();
+        allow delete: if isExistingOwner(userId);
+      }
+
+      /**
+       * @description Manages a user's private AI-generated analysis reports.
+       * @path /users/{userId}/analysisReports/{analysisReportId}
+       * @allow (create, get, list, update, delete) An authenticated user can perform all operations on reports within their own data tree.
+       * @deny (get) A user `user-abc` cannot get a report from `/users/user-xyz/analysisReports/report-123`.
+       * @principle Enforces strict data ownership by ensuring all access is restricted to the user specified in the path.
+       */
+      match /analysisReports/{analysisReportId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && hasValidCreateData_AnalysisReport(userId);
+        allow update: if isExistingOwner(userId) && isImmutable_AnalysisReport();
+        allow delete: if isExistingOwner(userId);
+      }
+    }
+  }
+}

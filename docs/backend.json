@@ -1,0 +1,204 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the Smart To-Do application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the user account was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "createdAt"
+      ]
+    },
+    "Task": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Task",
+      "type": "object",
+      "description": "Represents a task in the Smart To-Do application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the task entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Task)"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the task."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the task."
+        },
+        "dueDateTime": {
+          "type": "string",
+          "description": "Date and time when the task is due.",
+          "format": "date-time"
+        },
+        "priority": {
+          "type": "string",
+          "description": "Priority of the task (Low, Medium, High)."
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the task (Pending, Completed)."
+        },
+        "category": {
+          "type": "string",
+          "description": "Category of the task (Work, Personal)."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the task was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the task was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "title",
+        "description",
+        "dueDateTime",
+        "priority",
+        "status",
+        "category",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AnalysisReport": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AnalysisReport",
+      "type": "object",
+      "description": "Represents an AI-generated analysis report for a user's task data.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the analysis report entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N AnalysisReport)"
+        },
+        "generatedAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the report was generated.",
+          "format": "date-time"
+        },
+        "reportData": {
+          "type": "string",
+          "description": "The AI-generated analysis report content in natural language."
+        },
+        "timeRangeStart": {
+          "type": "string",
+          "description": "Start date/time for the analysis time range.",
+          "format": "date-time"
+        },
+        "timeRangeEnd": {
+          "type": "string",
+          "description": "End date/time for the analysis time range.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "generatedAt",
+        "reportData",
+        "timeRangeStart",
+        "timeRangeEnd"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Access is limited to the user themselves.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/tasks/{taskId}",
+        "definition": {
+          "entityName": "Task",
+          "schema": {
+            "$ref": "#/backend/entities/Task"
+          },
+          "description": "Stores tasks associated with a specific user. The userId path parameter ensures that only the owner of the task can access it.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who owns the task."
+            },
+            {
+              "name": "taskId",
+              "description": "The unique identifier of the task."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/analysisReports/{analysisReportId}",
+        "definition": {
+          "entityName": "AnalysisReport",
+          "schema": {
+            "$ref": "#/backend/entities/AnalysisReport"
+          },
+          "description": "Stores AI-generated analysis reports for a user's tasks. Similar to tasks, the userId parameter enforces ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who owns the report."
+            },
+            {
+              "name": "analysisReportId",
+              "description": "The unique identifier of the analysis report."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to ensure security, scalability, and ease of debugging, adhering to the core design principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). It focuses on eliminating hierarchical authorization dependencies and enabling secure list operations.\n\n1.  **Authorization Independence:** Achieved via denormalization. The `tasks` and `analysisReports` subcollections are located under `/users/{userId}`. Security rules can easily validate that `request.auth.uid == userId` without needing to `get()` the user document.\n\n2.  **Clarity of Intent:** The structure is designed for clarity. User data, tasks, and analysis reports are stored in dedicated collections, making the authorization intent explicit and easy to understand.\n\n3.  **DBAC (Database-Based Access Control):**  Authorization relies solely on `request.auth.uid`. There are no custom claims or global roles modeled in the design at this time, since the application requirements do not specify them.  If global roles were required, they would be modeled using existence checks on dedicated collections (e.g., `/roles_admin/{uid}`).\n\n4.  **QAPs (Rules are not Filters):** The structure supports secure `list` operations by ensuring that each collection has a homogeneous security posture. For example, all documents in `/users/{userId}/tasks` are owned by the user identified by `{userId}`, allowing for secure listing based on ownership.\n\n5.  **Invariants:**  The structure supports the integrity of ownership, timestamps, and denormalized data.  The `userId` field within `tasks` and `analysisReports` enforces the ownership invariant and the hierarchical structure ensures correct user to data relationships.\n\n**Structure Explanation:**\n\n*   `/users/{userId}`: Stores user profiles.  Access is limited to the user themselves.\n*   `/users/{userId}/tasks/{taskId}`: Stores tasks associated with a specific user.  The `userId` path parameter ensures that only the owner of the task can access it.\n*   `/users/{userId}/analysisReports/{analysisReportId}`: Stores AI-generated analysis reports for a user's tasks. Similar to tasks, the `userId` parameter enforces ownership."
+  }
+}
