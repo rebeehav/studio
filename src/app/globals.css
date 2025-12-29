@@ -40,6 +40,11 @@
     --chart-4: 173 58% 39%;
     --chart-5: 27 87% 67%;
 
+    --color-completed: hsl(var(--chart-2));
+    --color-pending: hsl(var(--chart-5));
+    --color-work: hsl(var(--chart-1));
+    --color-personal: hsl(var(--chart-3));
+
     --sidebar-background: 0 0% 100%; /* White sidebar */
     --sidebar-foreground: 240 5.3% 26.1%;
     --sidebar-primary: 231 48% 48%;
