@@ -1,61 +1,55 @@
-import type { User } from '@/types';
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  sendPasswordResetEmail,
+  onAuthStateChanged as firebaseOnAuthStateChanged,
+  type User as FirebaseUser,
+} from 'firebase/auth';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { auth, db } from '@/lib/firebase/config';
+import type { User, UserProfile } from '@/types';
 
-// MOCK AUTH FUNCTIONS
-// In a real app, you would import from 'firebase/auth' and use the auth object
-// from '@/lib/firebase/config'
-
-const mockUser: User = {
-  uid: 'mock-user-id',
-  email: 'user@example.com',
-  displayName: 'Mock User',
-};
+function mapFirebaseUserToAppUser(firebaseUser: FirebaseUser): User {
+  const { uid, email, displayName } = firebaseUser;
+  return { uid, email, displayName };
+}
 
 export const signUp = async (email: string, password?: string): Promise<User> => {
-  console.log('Mock signUp with:', email, password);
-  await new Promise(resolve => setTimeout(resolve, 1000));
-  if (email === 'error@example.com') {
-    throw new Error('This email is already in use.');
+  if (!password) {
+    throw new Error("Password is required for sign up.");
   }
-  return mockUser;
+  const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+  const firebaseUser = userCredential.user;
+
+  // Create a user profile in Firestore
+  const userProfile: UserProfile = {
+    email: firebaseUser.email!,
+    createdAt: serverTimestamp(),
+  };
+  await setDoc(doc(db, 'users', firebaseUser.uid), userProfile);
+
+  return mapFirebaseUserToAppUser(firebaseUser);
 };
 
 export const signIn = async (email: string, password?: string): Promise<User> => {
-  console.log('Mock signIn with:', email, password);
-  await new Promise(resolve => setTimeout(resolve, 1000));
-  if (email === 'user@example.com' && password === 'password') {
-    return mockUser;
+  if (!password) {
+    throw new Error("Password is required for sign in.");
   }
-  throw new Error('Invalid credentials.');
+  const userCredential = await signInWithEmailAndPassword(auth, email, password);
+  return mapFirebaseUserToAppUser(userCredential.user);
 };
 
 export const signOut = async (): Promise<void> => {
-  console.log('Mock signOut');
-  await new Promise(resolve => setTimeout(resolve, 500));
+  await firebaseSignOut(auth);
 };
 
 export const sendPasswordReset = async (email: string): Promise<void> => {
-  console.log('Mock sendPasswordReset for:', email);
-  await new Promise(resolve => setTimeout(resolve, 1000));
-  if (email === 'notfound@example.com') {
-    throw new Error('User not found.');
-  }
+  await sendPasswordResetEmail(auth, email);
 };
 
-// This is a mock of onAuthStateChanged
 export const onAuthStateChanged = (callback: (user: User | null) => void): (() => void) => {
-  console.log('Mock onAuthStateChanged listener attached.');
-  
-  // To simulate being logged in for development, you can change this.
-  const isLoggedIn = true; 
-  
-  if (isLoggedIn) {
-    callback(mockUser);
-  } else {
-    callback(null);
-  }
-
-  // Return an empty unsubscribe function
-  return () => {
-    console.log('Mock onAuthStateChanged listener detached.');
-  };
+  return firebaseOnAuthStateChanged(auth, (user) => {
+    callback(user ? mapFirebaseUserToAppUser(user) : null);
+  });
 };
