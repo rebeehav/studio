@@ -18,6 +18,7 @@ import { Task } from '@/types/task';
 import { TaskFormData } from '@/lib/schemas';
 import { initializeFirebase } from '@/firebase';
 import { addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { parseISO } from 'date-fns';
 
 const { firestore } = initializeFirebase();
 
@@ -43,7 +44,9 @@ export const onTasksSnapshot = (
         orderBy('dueDateTime', 'desc')
       );
   } else {
-      q = query(tasksCollectionRef, 
+      // For all other views, just get pending tasks and sort by due date.
+      // Client-side will handle the specific filtering for 'today' and 'overdue'.
+      q = query(tasksCollectionfRef, 
         where('status', '==', 'Pending'),
         orderBy('dueDateTime', 'asc')
       );
@@ -64,11 +67,15 @@ export const onTasksSnapshot = (
       // Apply client-side filtering for views that need it
       if (view === 'today') {
         tasks = tasks.filter(task => {
+          if (!task.dueDateTime) return false;
           const dueDate = task.dueDateTime.toDate();
           return dueDate >= startOfToday && dueDate <= endOfToday;
         });
       } else if (view === 'overdue') {
-          tasks = tasks.filter(task => task.dueDateTime.toDate() < now);
+          tasks = tasks.filter(task => {
+            if (!task.dueDateTime) return false;
+            return task.dueDateTime.toDate() < now;
+          });
       }
 
       callback(tasks);
@@ -85,7 +92,7 @@ export const onTasksSnapshot = (
 export const addTask = async (userId: string, taskData: TaskFormData): Promise<string> => {
   const tasksCollectionRef = collection(firestore, 'users', userId, 'tasks');
   const [hours, minutes] = taskData.dueTime.split(':').map(Number);
-  const combinedDateTime = new Date(taskData.dueDateTime);
+  const combinedDateTime = parseISO(taskData.dueDateTime);
   combinedDateTime.setHours(hours, minutes, 0, 0);
 
   const newTask = {
@@ -108,12 +115,12 @@ export const updateTask = async (userId: string, taskId: string, updates: Partia
 
   if (updates.dueDateTime && updates.dueTime) {
     const [hours, minutes] = updates.dueTime.split(':').map(Number);
-    const combinedDateTime = new Date(updates.dueDateTime);
+    const combinedDateTime = parseISO(updates.dueDateTime);
     combinedDateTime.setHours(hours, minutes, 0, 0);
     finalUpdates.dueDateTime = Timestamp.fromDate(combinedDateTime);
     delete (finalUpdates as any).dueTime;
   } else if (updates.dueDateTime) {
-     finalUpdates.dueDateTime = Timestamp.fromDate(new Date(updates.dueDateTime));
+     finalUpdates.dueDateTime = Timestamp.fromDate(parseISO(updates.dueDateTime));
   }
 
 

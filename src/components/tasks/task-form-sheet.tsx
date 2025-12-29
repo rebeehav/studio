@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { TaskSchema, TaskFormData } from '@/lib/schemas';
@@ -35,7 +35,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Loader2 } from 'lucide-react';
-import { format, parseISO } from 'date-fns';
+import { format } from 'date-fns';
 
 interface TaskFormSheetProps {
   isOpen: boolean;
@@ -62,7 +62,7 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
 
   useEffect(() => {
     if (isOpen) {
-      if (task) {
+      if (task && task.dueDateTime) {
         const dueDate = task.dueDateTime.toDate();
         form.reset({
           ...task,
@@ -97,17 +97,11 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
     }
 
     try {
-      const [hours, minutes] = data.dueTime.split(':').map(Number);
-      const combinedDateTime = parseISO(data.dueDateTime);
-      combinedDateTime.setHours(hours, minutes, 0, 0);
-
-      const finalData = { ...data, dueDateTime: combinedDateTime };
-
       if (task) {
-        await updateTask(user.uid, task.id, finalData);
+        await updateTask(user.uid, task.id, data);
         toast({ title: 'Task updated successfully' });
       } else {
-        await addTask(user.uid, finalData);
+        await addTask(user.uid, data);
         toast({ title: 'Task added successfully' });
       }
       setIsOpen(false);
@@ -165,7 +159,7 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
                   <FormItem>
                     <FormLabel>Due Date</FormLabel>
                     <FormControl>
-                      <Input type="text" placeholder="YYYY-MM-DD" {...field} />
+                      <Input type="date" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -218,7 +212,7 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select category" />
-                        </SelectTrigger>
+                        </Trigger>
                       </FormControl>
                       <SelectContent>
                         <SelectItem value="Work">Work</SelectItem>
