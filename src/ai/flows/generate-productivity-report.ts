@@ -5,7 +5,7 @@
  *
  * - generateProductivityReport - A function that triggers the report generation flow.
  * - GenerateProductivityReportInput - The input type for the generateProductivityReport function, including the time range and tasks.
- * - ProductivityReportOutput - The return type for the generateProductivityReport function, containing the AI-generated report.
+ * - ProductivityReportOutput - The return type for the generateProductivityReport function, containing the AI-generated report and structured chart data.
  */
 
 import {ai} from '@/ai/genkit';
@@ -34,8 +34,29 @@ const GenerateProductivityReportInputSchema = z.object({
 
 export type GenerateProductivityReportInput = z.infer<typeof GenerateProductivityReportInputSchema>;
 
-const ProductivityReportOutputSchema = z.object({
-  report: z.string().describe('The AI-generated productivity report.'),
+// Schemas for chart data
+const StatusChartDataSchema = z.array(z.object({
+  status: z.string().describe("The status of the task (e.g., 'Completed', 'Pending')."),
+  count: z.number().describe('The number of tasks with this status.'),
+  fill: z.string().describe('A hex color code for the chart slice (e.g., `var(--color-completed)`)')
+})).describe('Data for the task status pie chart.');
+
+const CategoryChartDataSchema = z.array(z.object({
+  category: z.string().describe("The category of the task (e.g., 'Work', 'Personal')."),
+  count: z.number().describe('The number of tasks in this category.'),
+  fill: z.string().describe('A hex color code for the chart slice (e.g., `var(--color-work)`)')
+})).describe('Data for the task category pie chart.');
+
+const CompletionChartDataSchema = z.array(z.object({
+  date: z.string().describe('The date or day of the week.'),
+  completed: z.number().describe('Number of tasks completed on that date/day.'),
+})).describe('Data for the task completion bar chart over the time range.');
+
+export const ProductivityReportOutputSchema = z.object({
+  report: z.string().describe('The AI-generated productivity report in markdown format.'),
+  statusChartData: StatusChartDataSchema,
+  categoryChartData: CategoryChartDataSchema,
+  completionChartData: CompletionChartDataSchema,
 });
 
 export type ProductivityReportOutput = z.infer<typeof ProductivityReportOutputSchema>;
@@ -48,25 +69,28 @@ const generateReportPrompt = ai.definePrompt({
     userId: z.string(),
   })},
   output: {schema: ProductivityReportOutputSchema},
-  prompt: `You are an AI productivity assistant that generates human-readable reports based on user task data.
+  prompt: `You are an AI productivity assistant that generates human-readable reports and structured chart data based on user task data.
 
   You are given a list of tasks and a time range.
-  Analyze the provided task data and generate a comprehensive report including:
-
-  - Tasks created vs completed
-  - Overdue task trends
-  - Work vs Personal task distribution
-  - Priority-wise task analysis
-  - Completion rate over time
-  - Peak productivity days
-  - Recurrent overdue patterns
+  Analyze the provided task data to:
+  1. Generate a comprehensive narrative report in markdown. The report should include:
+    - Tasks created vs completed
+    - Overdue task trends
+    - Work vs Personal task distribution
+    - Priority-wise task analysis
+    - Completion rate over time
+    - Peak productivity days
+    - Recurrent overdue patterns
+  2. Generate structured data for the following charts:
+    - Status Pie Chart: A count of 'Pending' and 'Completed' tasks. Use 'var(--color-pending)' for pending and 'var(--color-completed)' for completed for the 'fill' property.
+    - Category Pie Chart: A count of 'Work' and 'Personal' tasks. Use 'var(--color-work)' for work and 'var(--color-personal)' for personal for the 'fill' property.
+    - Completion Bar Chart: A count of tasks completed per day over the given time range. The 'date' property should be the day name (e.g., 'Mon', 'Tue').
 
   Time Range: {{{timeRange}}}
   Tasks:
   {{{tasksJSON}}}
 
-  Make sure the report contains actionable insights for the user to improve their productivity. The report should be formatted in markdown for readability.
-  If no tasks are provided, return a message indicating that there is no data to analyze.
+  If no tasks are provided, return an empty report and empty arrays for all chart data.
   `,
 });
 
