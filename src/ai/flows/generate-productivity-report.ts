@@ -10,23 +10,12 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import { getFirestore } from 'firebase-admin/firestore';
-import { initializeApp, getApps, App } from 'firebase-admin/app';
+import { getFirestore, collection, getDocs, Timestamp, where, query } from 'firebase/firestore';
+import { initializeFirebase } from '@/firebase';
 import { Task } from '@/types/task';
-import { credential } from 'firebase-admin';
 
-// Initialize Firebase Admin SDK
-let adminApp: App;
-if (!getApps().length) {
-  adminApp = initializeApp({
-    credential: credential.applicationDefault(),
-  });
-} else {
-  adminApp = getApps()[0];
-}
-
-const db = getFirestore(adminApp);
-
+// Initialize Firebase client SDK
+const { firestore: db } = initializeFirebase();
 
 const GenerateProductivityReportInputSchema = z.object({
   timeRange: z.enum(['daily', 'weekly', 'monthly', 'custom']).describe('The time range for the report.'),
@@ -79,8 +68,9 @@ const aggregateTaskData = ai.defineTool(
       startDate = new Date(0); 
     }
 
-    const tasksRef = db.collection(`users/${userId}/tasks`);
-    const snapshot = await tasksRef.where('createdAt', '>=', startDate).get();
+    const tasksRef = collection(db, `users/${userId}/tasks`);
+    const q = query(tasksRef, where('createdAt', '>=', Timestamp.fromDate(startDate)));
+    const snapshot = await getDocs(q);
     
     if (snapshot.empty) {
       // Return a default object if no tasks are found in the time range
@@ -116,7 +106,7 @@ const aggregateTaskData = ai.defineTool(
     
     const completionsByDay: { [key: string]: number } = {};
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    tasks.filter(t => t.status === 'Completed').forEach(t => {
+    tasks.filter(t => t.status === 'Completed' && t.updatedAt).forEach(t => {
       const day = dayNames[t.updatedAt.toDate().getDay()];
       completionsByDay[day] = (completionsByDay[day] || 0) + 1;
     });
