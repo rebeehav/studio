@@ -10,6 +10,23 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { getFirestore } from 'firebase-admin/firestore';
+import { initializeApp, getApps, App } from 'firebase-admin/app';
+import { Task } from '@/types/task';
+import { credential } from 'firebase-admin';
+
+// Initialize Firebase Admin SDK
+let adminApp: App;
+if (!getApps().length) {
+  adminApp = initializeApp({
+    credential: credential.applicationDefault(),
+  });
+} else {
+  adminApp = getApps()[0];
+}
+
+const db = getFirestore(adminApp);
+
 
 const GenerateProductivityReportInputSchema = z.object({
   timeRange: z.enum(['daily', 'weekly', 'monthly', 'custom']).describe('The time range for the report.'),
@@ -35,7 +52,7 @@ const aggregateTaskData = ai.defineTool(
     outputSchema: z.object({
       tasksCreated: z.number().describe('Number of tasks created in the time range.'),
       tasksCompleted: z.number().describe('Number of tasks completed in the time range.'),
-      overdueTasks: z.number().describe('Number of overdue tasks in the time range.'),
+      overdueTasks: z.number().describe('Number of overdue tasks that were not completed on time.'),
       workTasks: z.number().describe('Number of work tasks in the time range.'),
       personalTasks: z.number().describe('Number of personal tasks in the time range.'),
       highPriorityTasks: z.number().describe('Number of high priority tasks in the time range.'),
@@ -46,21 +63,93 @@ const aggregateTaskData = ai.defineTool(
       overduePatterns: z.string().describe('Any recurrent overdue patterns.'),
     }),
   },
-  async input => {
-    // Placeholder implementation: Replace with actual data aggregation logic
-    console.log("aggregateTaskData tool called with input: ", input);
+  async ({ userId, timeRange }) => {
+    const now = new Date();
+    let startDate: Date;
+
+    if (timeRange === 'daily') {
+      startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    } else if (timeRange === 'weekly') {
+      startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    } else if (timeRange === 'monthly') {
+      startDate = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
+    } else {
+      // For 'custom' or any other value, default to fetching all tasks.
+      // A more robust implementation might require specific start/end dates for 'custom'.
+      startDate = new Date(0); 
+    }
+
+    const tasksRef = db.collection(`users/${userId}/tasks`);
+    const snapshot = await tasksRef.where('createdAt', '>=', startDate).get();
+    
+    if (snapshot.empty) {
+      // Return a default object if no tasks are found in the time range
+      return {
+        tasksCreated: 0,
+        tasksCompleted: 0,
+        overdueTasks: 0,
+        workTasks: 0,
+        personalTasks: 0,
+        highPriorityTasks: 0,
+        mediumPriorityTasks: 0,
+        lowPriorityTasks: 0,
+        peakProductivityDays: 'N/A',
+        completionRate: 0,
+        overduePatterns: 'No tasks found in the selected time range.',
+      };
+    }
+    
+    const tasks = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Task[];
+
+    const tasksCreated = tasks.length;
+    const tasksCompleted = tasks.filter(t => t.status === 'Completed').length;
+    const overdueTasks = tasks.filter(t => t.status === 'Pending' && t.dueDateTime.toDate() < now).length;
+    
+    const workTasks = tasks.filter(t => t.category === 'Work').length;
+    const personalTasks = tasks.filter(t => t.category === 'Personal').length;
+
+    const highPriorityTasks = tasks.filter(t => t.priority === 'High').length;
+    const mediumPriorityTasks = tasks.filter(t => t.priority === 'Medium').length;
+    const lowPriorityTasks = tasks.filter(t => t.priority === 'Low').length;
+
+    const completionRate = tasksCreated > 0 ? (tasksCompleted / tasksCreated) : 0;
+    
+    const completionsByDay: { [key: string]: number } = {};
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    tasks.filter(t => t.status === 'Completed').forEach(t => {
+      const day = dayNames[t.updatedAt.toDate().getDay()];
+      completionsByDay[day] = (completionsByDay[day] || 0) + 1;
+    });
+
+    const peakProductivityDays = Object.entries(completionsByDay)
+      .sort((a, b) => b[1] - a[1])
+      .map(entry => entry[0])
+      .join(', ') || 'N/A';
+      
+    // Basic overdue pattern analysis
+    let overduePatterns = 'No clear patterns detected.';
+    const overdueWeekend = tasks.filter(t => 
+        t.status === 'Pending' && 
+        t.dueDateTime.toDate() < now &&
+        (t.dueDateTime.toDate().getDay() === 6 || t.dueDateTime.toDate().getDay() === 0) // Sat or Sun
+    ).length;
+
+    if (overdueWeekend > tasks.length / 4) { // If >25% of tasks are overdue on weekends
+        overduePatterns = 'A significant number of tasks due on weekends are overdue.';
+    }
+
     return {
-      tasksCreated: 10,
-      tasksCompleted: 5,
-      overdueTasks: 2,
-      workTasks: 7,
-      personalTasks: 3,
-      highPriorityTasks: 2,
-      mediumPriorityTasks: 5,
-      lowPriorityTasks: 3,
-      peakProductivityDays: 'Monday, Wednesday',
-      completionRate: 0.5,
-      overduePatterns: 'Tasks due on weekends are often overdue.',
+      tasksCreated,
+      tasksCompleted,
+      overdueTasks,
+      workTasks,
+      personalTasks,
+      highPriorityTasks,
+      mediumPriorityTasks,
+      lowPriorityTasks,
+      peakProductivityDays,
+      completionRate,
+      overduePatterns,
     };
   }
 );
@@ -87,7 +176,7 @@ const generateReportPrompt = ai.definePrompt({
   Time Range: {{{timeRange}}}
   User ID: {{{userId}}}
 
-  Make sure the report contains actionable insights for the user to improve their productivity.
+  Make sure the report contains actionable insights for the user to improve their productivity. The report should be formatted in markdown for readability.
   `,
 });
 
