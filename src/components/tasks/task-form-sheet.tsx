@@ -212,7 +212,7 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select category" />
-                        </Trigger>
+                        </SelectTrigger>
                       </FormControl>
                       <SelectContent>
                         <SelectItem value="Work">Work</SelectItem>
