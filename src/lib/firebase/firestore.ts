@@ -46,7 +46,7 @@ export const onTasksSnapshot = (
   } else {
       // For all other views, just get pending tasks and sort by due date.
       // Client-side will handle the specific filtering for 'today' and 'overdue'.
-      q = query(tasksCollectionfRef, 
+      q = query(tasksCollectionRef, 
         where('status', '==', 'Pending'),
         orderBy('dueDateTime', 'asc')
       );
@@ -74,7 +74,7 @@ export const onTasksSnapshot = (
       } else if (view === 'overdue') {
           tasks = tasks.filter(task => {
             if (!task.dueDateTime) return false;
-            return task.dueDateTime.toDate() < now;
+            return task.dueDateTime.toDate() < now && task.status === 'Pending';
           });
       }
 
@@ -104,7 +104,7 @@ export const addTask = async (userId: string, taskData: TaskFormData): Promise<s
   };
   delete (newTask as any).dueTime; // remove dueTime before saving
 
-  const docRef = await addDocumentNonBlocking(tasksCollectionRef, newTask);
+  const docRef = await addDoc(tasksCollectionRef, newTask);
   return docRef.id;
 };
 
