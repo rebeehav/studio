@@ -7,6 +7,7 @@ export type User = {
 };
 
 export type UserProfile = {
+  id: string;
   email: string;
   createdAt: FieldValue;
   displayName?: string;

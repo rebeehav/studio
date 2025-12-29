@@ -29,6 +29,7 @@ export const signUp = async (email: string, password?: string): Promise<void> =>
   const firebaseUser = userCredential.user;
 
   const userProfile: UserProfile = {
+    id: firebaseUser.uid,
     email: firebaseUser.email!,
     createdAt: serverTimestamp(),
   };
