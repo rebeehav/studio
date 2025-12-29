@@ -3,6 +3,10 @@ import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getAnalytics } from "firebase/analytics";
 
+if (!process.env.NEXT_PUBLIC_FIREBASE_API_KEY || process.env.NEXT_PUBLIC_FIREBASE_API_KEY === 'YOUR_API_KEY') {
+  console.error('Firebase API Key is not set. Please update the .env file with your Firebase project credentials.');
+}
+
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -20,7 +24,10 @@ const db = getFirestore(app);
 let analytics;
 if (typeof window !== "undefined") {
   try {
-    analytics = getAnalytics(app);
+    // Only initialize analytics if the config is valid
+    if (firebaseConfig.apiKey && firebaseConfig.apiKey !== 'YOUR_API_KEY') {
+      analytics = getAnalytics(app);
+    }
   } catch (error) {
     console.error("Failed to initialize Firebase Analytics", error);
   }
