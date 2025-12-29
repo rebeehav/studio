@@ -14,9 +14,6 @@ import { getFirestore, collection, getDocs, Timestamp, where, query } from 'fire
 import { initializeFirebase } from '@/firebase';
 import { Task } from '@/types/task';
 
-// Initialize Firebase client SDK
-const { firestore: db } = initializeFirebase();
-
 const GenerateProductivityReportInputSchema = z.object({
   timeRange: z.enum(['daily', 'weekly', 'monthly', 'custom']).describe('The time range for the report.'),
   userId: z.string().describe('The ID of the user generating the report.'),
@@ -53,6 +50,9 @@ const aggregateTaskData = ai.defineTool(
     }),
   },
   async ({ userId, timeRange }) => {
+    // Initialize Firebase on the server, within the tool
+    const { firestore: db } = initializeFirebase();
+
     const now = new Date();
     let startDate: Date;
 
@@ -64,7 +64,6 @@ const aggregateTaskData = ai.defineTool(
       startDate = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
     } else {
       // For 'custom' or any other value, default to fetching all tasks.
-      // A more robust implementation might require specific start/end dates for 'custom'.
       startDate = new Date(0); 
     }
 
@@ -73,7 +72,7 @@ const aggregateTaskData = ai.defineTool(
     const snapshot = await getDocs(q);
     
     if (snapshot.empty) {
-      // Return a default object if no tasks are found in the time range
+      // Return a default object if no tasks are found
       return {
         tasksCreated: 0,
         tasksCompleted: 0,
@@ -125,15 +124,14 @@ const aggregateTaskData = ai.defineTool(
       .map(entry => entry[0])
       .join(', ') || 'N/A';
       
-    // Basic overdue pattern analysis
     let overduePatterns = 'No clear patterns detected.';
     const overdueWeekend = tasks.filter(t => 
         t.status === 'Pending' && 
         t.dueDateTime.toDate() < now &&
-        (t.dueDateTime.toDate().getDay() === 6 || t.dueDateTime.toDate().getDay() === 0) // Sat or Sun
+        (t.dueDateTime.toDate().getDay() === 6 || t.dueDateTime.toDate().getDay() === 0)
     ).length;
 
-    if (overdueWeekend > tasks.length / 4) { // If >25% of tasks are overdue on weekends
+    if (overdueWeekend > tasks.length / 4) {
         overduePatterns = 'A significant number of tasks due on weekends are overdue.';
     }
 
