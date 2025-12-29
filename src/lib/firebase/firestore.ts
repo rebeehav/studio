@@ -36,16 +36,15 @@ export const onTasksSnapshot = (
   const tasksCollectionRef = collection(firestore, 'users', userId, 'tasks');
   let q;
 
-  // Simplify queries to avoid needing composite indexes.
-  // We will perform more specific filtering on the client side.
+  // This simplified query structure avoids composite indexes.
+  // Filtering for 'today' and 'overdue' will be handled client-side.
   if (view === 'completed') {
       q = query(tasksCollectionRef, 
         where('status', '==', 'Completed'),
         orderBy('dueDateTime', 'desc')
       );
   } else {
-      // For all other views, just get pending tasks and sort by due date.
-      // Client-side will handle the specific filtering for 'today' and 'overdue'.
+      // For 'all', 'today', and 'overdue', we fetch all pending tasks and sort by due date.
       q = query(tasksCollectionRef, 
         where('status', '==', 'Pending'),
         orderBy('dueDateTime', 'asc')
@@ -55,29 +54,10 @@ export const onTasksSnapshot = (
   const unsubscribe = onSnapshot(
     q,
     (snapshot) => {
-      const now = new Date();
-      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-
-      let tasks = snapshot.docs.map(doc => ({
+      const tasks = snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data(),
       })) as Task[];
-      
-      // Apply client-side filtering for views that need it
-      if (view === 'today') {
-        tasks = tasks.filter(task => {
-          if (!task.dueDateTime) return false;
-          const dueDate = task.dueDateTime.toDate();
-          return dueDate >= startOfToday && dueDate <= endOfToday;
-        });
-      } else if (view === 'overdue') {
-          tasks = tasks.filter(task => {
-            if (!task.dueDateTime) return false;
-            return task.dueDateTime.toDate() < now && task.status === 'Pending';
-          });
-      }
-
       callback(tasks);
     },
     (error) => {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import { useParams } from 'next/navigation';
-import { useAuth } from '@/context/auth-context';
+import { useUser } from '@/firebase';
 import { onTasksSnapshot, updateTask, deleteTask, deleteCompletedTasks } from '@/lib/firebase/firestore';
 import { Task } from '@/types/task';
 import { TaskList } from '@/components/tasks/task-list';
@@ -27,9 +27,9 @@ type View = 'all' | 'today' | 'overdue' | 'completed';
 
 export default function TaskViewPage() {
   const { view } = useParams() as { view: View };
-  const { user } = useAuth();
+  const { user } = useUser();
   const { toast } = useToast();
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [allTasks, setAllTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSheetOpen, setSheetOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
@@ -40,13 +40,13 @@ export default function TaskViewPage() {
       return;
     };
     setLoading(true);
-    const unsubscribe = onTasksSnapshot(user.uid, view, 
+    const unsubscribe = onTasksSnapshot(user.uid, view,
       (newTasks) => {
         const tasksWithDates = newTasks.map(t => ({
           ...t,
-          dueDateTime: t.dueDateTime instanceof Timestamp ? t.dueDateTime : new Timestamp(t.dueDateTime.seconds, t.dueDateTime.nanoseconds)
+          dueDateTime: t.dueDateTime instanceof Timestamp ? t.dueDateTime : new Timestamp((t.dueDateTime as any).seconds, (t.dueDateTime as any).nanoseconds)
         }))
-        setTasks(tasksWithDates);
+        setAllTasks(tasksWithDates);
         setLoading(false);
       }, 
       (error) => {
@@ -60,6 +60,30 @@ export default function TaskViewPage() {
     );
     return () => unsubscribe();
   }, [user, view, toast]);
+
+  const filteredTasks = useMemo(() => {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+
+    switch(view) {
+      case 'today':
+        return allTasks.filter(task => {
+          if (!task.dueDateTime) return false;
+          const dueDate = task.dueDateTime.toDate();
+          return dueDate >= startOfToday && dueDate <= endOfToday;
+        });
+      case 'overdue':
+        return allTasks.filter(task => {
+          if (!task.dueDateTime) return false;
+          return task.dueDateTime.toDate() < now && task.status === 'Pending';
+        });
+      case 'all':
+      case 'completed':
+      default:
+        return allTasks;
+    }
+  }, [allTasks, view]);
 
   useEffect(() => {
     const handleOpenSheet = (event: Event) => {
@@ -143,7 +167,7 @@ export default function TaskViewPage() {
     }
   }, [view]);
   
-  const completedTasksCount = useMemo(() => tasks.filter(t => t.status === 'Completed').length, [tasks]);
+  const completedTasksCount = useMemo(() => allTasks.filter(t => t.status === 'Completed').length, [allTasks]);
 
   return (
     <div className="container mx-auto p-4 sm:p-6 lg:p-8">
@@ -153,7 +177,7 @@ export default function TaskViewPage() {
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="destructive" size="sm">
-                <Trash2 className="mr-2" />
+                <Trash2 className="mr-2 h-4 w-4" />
                 Clear Completed
               </Button>
             </AlertDialogTrigger>
@@ -181,7 +205,7 @@ export default function TaskViewPage() {
         </div>
       ) : (
         <TaskList
-          tasks={tasks}
+          tasks={filteredTasks}
           onEdit={handleEditTask}
           onDelete={handleDeleteTask}
           onToggleStatus={handleToggleStatus}
