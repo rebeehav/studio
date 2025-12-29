@@ -34,11 +34,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon, Loader2 } from 'lucide-react';
-import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
+import { Loader2 } from 'lucide-react';
+import { format, parseISO } from 'date-fns';
 
 interface TaskFormSheetProps {
   isOpen: boolean;
@@ -49,8 +46,7 @@ interface TaskFormSheetProps {
 export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [time, setTime] = useState('00:00');
-
+  
   const form = useForm<TaskFormData>({
     resolver: zodResolver(TaskSchema),
     defaultValues: {
@@ -70,9 +66,9 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
         const dueDate = task.dueDateTime.toDate();
         form.reset({
           ...task,
-          dueDateTime: dueDate,
+          dueDateTime: format(dueDate, 'yyyy-MM-dd'),
+          dueTime: format(dueDate, 'HH:mm'),
         });
-        setTime(format(dueDate, 'HH:mm'));
       } else {
         const defaultDueDate = new Date();
         defaultDueDate.setHours(defaultDueDate.getHours() + 1, 0, 0, 0); // Set to next hour, 0 minutes
@@ -80,12 +76,12 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
         form.reset({
           title: '',
           description: '',
-          dueDateTime: defaultDueDate,
+          dueDateTime: format(defaultDueDate, 'yyyy-MM-dd'),
+          dueTime: format(defaultDueDate, 'HH:mm'),
           priority: 'Medium',
           category: 'Personal',
           status: 'Pending',
         });
-        setTime(format(defaultDueDate, 'HH:mm'));
       }
     }
   }, [task, isOpen, form]);
@@ -101,8 +97,8 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
     }
 
     try {
-      const [hours, minutes] = time.split(':').map(Number);
-      const combinedDateTime = new Date(data.dueDateTime);
+      const [hours, minutes] = data.dueTime.split(':').map(Number);
+      const combinedDateTime = parseISO(data.dueDateTime);
       combinedDateTime.setHours(hours, minutes, 0, 0);
 
       const finalData = { ...data, dueDateTime: combinedDateTime };
@@ -162,55 +158,32 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
               )}
             />
             <div className="grid grid-cols-2 gap-4">
-              <FormField
+               <FormField
                 control={form.control}
                 name="dueDateTime"
                 render={({ field }) => (
-                  <FormItem className="flex flex-col">
+                  <FormItem>
                     <FormLabel>Due Date</FormLabel>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <FormControl>
-                          <Button
-                            variant={'outline'}
-                            className={cn(
-                              'w-full justify-start text-left font-normal',
-                              !field.value && 'text-muted-foreground'
-                            )}
-                          >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {field.value ? (
-                              format(field.value, 'PPP')
-                            ) : (
-                              <span>Pick a date</span>
-                            )}
-                          </Button>
-                        </FormControl>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={field.value}
-                          onSelect={field.onChange}
-                          disabled={(date) => date < new Date(new Date().toDateString())}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
+                    <FormControl>
+                      <Input type="text" placeholder="YYYY-MM-DD" {...field} />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              <FormItem className="flex flex-col mt-2">
-                 <FormLabel>Time</FormLabel>
-                <FormControl>
-                  <Input 
-                    type="time" 
-                    value={time}
-                    onChange={(e) => setTime(e.target.value)}
-                  />
-                </FormControl>
-              </FormItem>
+              <FormField
+                control={form.control}
+                name="dueTime"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Time</FormLabel>
+                    <FormControl>
+                      <Input type="time" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <FormField
@@ -219,7 +192,7 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Priority</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select priority" />
@@ -241,7 +214,7 @@ export function TaskFormSheet({ isOpen, setIsOpen, task }: TaskFormSheetProps) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Category</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select category" />
