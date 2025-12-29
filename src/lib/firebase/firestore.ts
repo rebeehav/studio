@@ -33,50 +33,42 @@ export const onTasksSnapshot = (
   }
 
   const tasksCollectionRef = collection(firestore, 'users', userId, 'tasks');
-  let q = query(tasksCollectionRef, orderBy('createdAt', 'desc'));
+  let q;
 
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-
-  switch (view) {
-    case 'today':
-      q = query(
-        tasksCollectionRef,
-        where('dueDateTime', '>=', Timestamp.fromDate(startOfToday)),
-        where('dueDateTime', '<=', Timestamp.fromDate(endOfToday)),
-        where('status', '==', 'Pending')
+  // Simplify queries to avoid needing composite indexes.
+  // We will perform more specific filtering on the client side.
+  if (view === 'completed') {
+      q = query(tasksCollectionRef, 
+        where('status', '==', 'Completed'),
+        orderBy('dueDateTime', 'desc')
       );
-      break;
-    case 'overdue':
-      q = query(
-        tasksCollectionRef,
-        where('dueDateTime', '<', Timestamp.fromDate(now)),
-        where('status', '==', 'Pending')
+  } else {
+      q = query(tasksCollectionRef, 
+        where('status', '==', 'Pending'),
+        orderBy('dueDateTime', 'asc')
       );
-      break;
-    case 'completed':
-      q = query(tasksCollectionRef, where('status', '==', 'Completed'));
-      break;
-    case 'all':
-    default:
-      // This query does not require a composite index.
-      // We will filter by status on the client.
-      q = query(tasksCollectionRef, orderBy('createdAt', 'desc'));
-      break;
   }
 
   const unsubscribe = onSnapshot(
     q,
     (snapshot) => {
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+
       let tasks = snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data(),
       })) as Task[];
       
-      // For the 'all' view, we manually filter out completed tasks.
-      if (view === 'all') {
-        tasks = tasks.filter(task => task.status === 'Pending');
+      // Apply client-side filtering for views that need it
+      if (view === 'today') {
+        tasks = tasks.filter(task => {
+          const dueDate = task.dueDateTime.toDate();
+          return dueDate >= startOfToday && dueDate <= endOfToday;
+        });
+      } else if (view === 'overdue') {
+          tasks = tasks.filter(task => task.dueDateTime.toDate() < now);
       }
 
       callback(tasks);
@@ -92,22 +84,39 @@ export const onTasksSnapshot = (
 
 export const addTask = async (userId: string, taskData: TaskFormData): Promise<string> => {
   const tasksCollectionRef = collection(firestore, 'users', userId, 'tasks');
+  const [hours, minutes] = taskData.dueTime.split(':').map(Number);
+  const combinedDateTime = new Date(taskData.dueDateTime);
+  combinedDateTime.setHours(hours, minutes, 0, 0);
+
   const newTask = {
     ...taskData,
+    dueDateTime: Timestamp.fromDate(combinedDateTime),
     userId,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
+  delete (newTask as any).dueTime; // remove dueTime before saving
+
   const docRef = await addDocumentNonBlocking(tasksCollectionRef, newTask);
   return docRef.id;
 };
 
 export const updateTask = async (userId: string, taskId: string, updates: Partial<TaskFormData & { status?: string }>): Promise<void> => {
   const taskDocRef = doc(firestore, 'users', userId, 'tasks', taskId);
-  const finalUpdates = {
-    ...updates,
-    updatedAt: serverTimestamp(),
-  };
+  
+  const finalUpdates: { [key: string]: any } = { ...updates, updatedAt: serverTimestamp() };
+
+  if (updates.dueDateTime && updates.dueTime) {
+    const [hours, minutes] = updates.dueTime.split(':').map(Number);
+    const combinedDateTime = new Date(updates.dueDateTime);
+    combinedDateTime.setHours(hours, minutes, 0, 0);
+    finalUpdates.dueDateTime = Timestamp.fromDate(combinedDateTime);
+    delete (finalUpdates as any).dueTime;
+  } else if (updates.dueDateTime) {
+     finalUpdates.dueDateTime = Timestamp.fromDate(new Date(updates.dueDateTime));
+  }
+
+
   updateDocumentNonBlocking(taskDocRef, finalUpdates);
 };
 
