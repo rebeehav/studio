@@ -89,7 +89,16 @@ const aggregateTaskData = ai.defineTool(
       };
     }
     
-    const tasks = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Task[];
+    const tasks = snapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        ...data,
+        dueDateTime: (data.dueDateTime as Timestamp),
+        createdAt: (data.createdAt as Timestamp),
+        updatedAt: (data.updatedAt as Timestamp),
+      }
+    }) as Task[];
 
     const tasksCreated = tasks.length;
     const tasksCompleted = tasks.filter(t => t.status === 'Completed').length;
