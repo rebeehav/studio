@@ -40,7 +40,7 @@ export default function TaskViewPage() {
       return;
     };
     setLoading(true);
-    const unsubscribe = onTasksSnapshot(user.uid, view,
+    const unsubscribe = onTasksSnapshot(user.uid,
       (newTasks) => {
         const tasksWithDates = newTasks.map(t => ({
           ...t,
@@ -59,7 +59,7 @@ export default function TaskViewPage() {
       }
     );
     return () => unsubscribe();
-  }, [user, view, toast]);
+  }, [user, toast]);
 
   const filteredTasks = useMemo(() => {
     const now = new Date();
@@ -79,7 +79,7 @@ export default function TaskViewPage() {
           return task.dueDateTime.toDate() < now && task.status === 'Pending';
         });
       case 'all':
-        return allTasks.filter(task => task.status === 'Pending');
+        return allTasks;
       case 'completed':
          return allTasks.filter(task => task.status === 'Completed');
       default:
