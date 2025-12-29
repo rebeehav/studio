@@ -10,8 +10,6 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'zod';
-import { Task } from '@/types/task';
-import { Timestamp } from 'firebase/firestore';
 
 // Zod schema for a single task, to be used in the input array
 const TaskSchemaForAI = z.object({
@@ -44,7 +42,11 @@ export type ProductivityReportOutput = z.infer<typeof ProductivityReportOutputSc
 
 const generateReportPrompt = ai.definePrompt({
   name: 'generateReportPrompt',
-  input: {schema: GenerateProductivityReportInputSchema},
+  input: {schema: z.object({
+    timeRange: z.string(),
+    tasksJSON: z.string(),
+    userId: z.string(),
+  })},
   output: {schema: ProductivityReportOutputSchema},
   prompt: `You are an AI productivity assistant that generates human-readable reports based on user task data.
 
@@ -61,7 +63,7 @@ const generateReportPrompt = ai.definePrompt({
 
   Time Range: {{{timeRange}}}
   Tasks:
-  {{{JSONstringify tasks}}}
+  {{{tasksJSON}}}
 
   Make sure the report contains actionable insights for the user to improve their productivity. The report should be formatted in markdown for readability.
   If no tasks are provided, return a message indicating that there is no data to analyze.
@@ -76,7 +78,10 @@ const generateProductivityReportFlow = ai.defineFlow(
     outputSchema: ProductivityReportOutputSchema,
   },
   async input => {
-    const {output} = await generateReportPrompt(input);
+    const {output} = await generateReportPrompt({
+      ...input,
+      tasksJSON: JSON.stringify(input.tasks, null, 2),
+    });
     return output!;
   }
 );
